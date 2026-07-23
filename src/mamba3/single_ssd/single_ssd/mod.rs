@@ -105,6 +105,7 @@ impl Mamba3 {
         });
 
         // ── Step 1: In-projection ─────────────────────────────────────────────
+        let input_dtype = input_bsm.dtype();
         let proj_bsd = self.in_proj.forward(input_bsm);
         let bc_size = ngroups * state_rank * mimo_rank;
 
@@ -155,7 +156,7 @@ impl Mamba3 {
         // zeros), and (1 − λ) is bounded, so the multiplication safely yields 0.
         let lambda_bsh = burn::tensor::activation::sigmoid(lambda_raw_bsh);
         let shifted_gamma_bsh = {
-            let zero_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype());
+            let zero_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_dtype);
             let zero_b1h = Tensor::zeros([batch, 1, nheads], zero_opts.clone());
             if sequence == 1 {
                 zero_b1h.clone()
@@ -282,7 +283,7 @@ impl Mamba3 {
         let (v_bShmp, da_bSh, gamma_bSh, scale_bSh, b_bSmhr, c_bSmhr) = if pad == 0 {
             (v_bshmp, da_bsh, gamma_bsh, scale_bsh, b_bsmhr, c_bsmhr)
         } else {
-            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype());
+            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_dtype);
             let pad_bShmp = Tensor::zeros([batch, pad, mimo_rank, nheads, per_head_dim], pad_opts.clone());
             let pad_bSh = Tensor::zeros([batch, pad, nheads], pad_opts.clone());
             let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], pad_opts);

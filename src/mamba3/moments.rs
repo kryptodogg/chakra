@@ -345,6 +345,7 @@ impl Mamba3 {
         let [batch, sequence, nheads, per_head_dim] = x_bshp.dims();
         let [.., mimo_rank, _nheads, state_rank] = b_rot_bsmhr.dims();
         let device = x_bshp.device();
+        let moments_dtype = x_bshp.dtype();
 
         // ── β stream: shift-before-chunking ───────────────────────────────────
         let prev_x_b1hp = prev_x_bhp.unsqueeze_dim::<4>(1);
@@ -380,7 +381,7 @@ impl Mamba3 {
         let (x_gamma_bShp, x_beta_bShp, da_bSh, b_bSmhr, b_prev_bSmhr) = if pad == 0 {
             (x_gamma_bshp, x_beta_bshp, da_bsh, b_rot_bsmhr, b_prev_bsmhr)
         } else {
-            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(self.xhat_bnlMhp.dtype());
+            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(moments_dtype);
             let pad_bShp = Tensor::zeros([batch, pad, nheads, per_head_dim], pad_opts.clone());
             let pad_bSh = Tensor::zeros([batch, pad, nheads], pad_opts.clone());
             let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], pad_opts);
