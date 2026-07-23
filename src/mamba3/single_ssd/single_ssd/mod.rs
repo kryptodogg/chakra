@@ -83,15 +83,17 @@ impl Mamba3 {
 
         // ── Initialise cache if not provided ──────────────────────────────────
         let mut cache = cache.unwrap_or_else(|| {
-            let ssm_bhpr = Tensor::zeros([batch, nheads, per_head_dim, state_rank], &device);
-            let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], &device);
-            let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], &device);
+            let dtype = input_bsm.dtype();
+            let opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
+            let ssm_bhpr = Tensor::zeros([batch, nheads, per_head_dim, state_rank], opts.clone());
+            let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], opts.clone());
+            let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], opts);
             let rotation = match self.rotation {
                 RotationKind::Quaternion4D => {
-                    RotationState::identity_quaternion(batch, nheads, self.num_quat_blocks, &device)
+                    RotationState::identity_quaternion(batch, nheads, self.num_quat_blocks, &device, dtype)
                 }
                 RotationKind::Complex2D => {
-                    RotationState::zeros_angle(batch, nheads, num_rope_angles, &device)
+                    RotationState::zeros_angle(batch, nheads, num_rope_angles, &device, dtype)
                 }
             };
             Mamba3SingleSsdCache {
@@ -153,7 +155,8 @@ impl Mamba3 {
         // zeros), and (1 − λ) is bounded, so the multiplication safely yields 0.
         let lambda_bsh = burn::tensor::activation::sigmoid(lambda_raw_bsh);
         let shifted_gamma_bsh = {
-            let zero_b1h = Tensor::zeros([batch, 1, nheads], &device);
+            let zero_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype());
+            let zero_b1h = Tensor::zeros([batch, 1, nheads], zero_opts.clone());
             if sequence == 1 {
                 zero_b1h.clone()
             } else {
@@ -279,9 +282,10 @@ impl Mamba3 {
         let (v_bShmp, da_bSh, gamma_bSh, scale_bSh, b_bSmhr, c_bSmhr) = if pad == 0 {
             (v_bshmp, da_bsh, gamma_bsh, scale_bsh, b_bsmhr, c_bsmhr)
         } else {
-            let pad_bShmp = Tensor::zeros([batch, pad, mimo_rank, nheads, per_head_dim], &device);
-            let pad_bSh = Tensor::zeros([batch, pad, nheads], &device);
-            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], &device);
+            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype());
+            let pad_bShmp = Tensor::zeros([batch, pad, mimo_rank, nheads, per_head_dim], pad_opts.clone());
+            let pad_bSh = Tensor::zeros([batch, pad, nheads], pad_opts.clone());
+            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], pad_opts);
             (
                 Tensor::cat(vec![v_bshmp, pad_bShmp], 1),
                 Tensor::cat(vec![da_bsh, pad_bSh.clone()], 1),

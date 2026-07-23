@@ -146,8 +146,9 @@ impl Mamba3MomentsInput {
                 ]);
         }
 
-        let mut m2_bhrr = Tensor::zeros([batch, nheads, state_rank, state_rank], &device);
-        let mut m1_bhr = Tensor::zeros([batch, nheads, state_rank], &device);
+        let moment_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(self.xhat_bnlMhp.dtype());
+        let mut m2_bhrr = Tensor::zeros([batch, nheads, state_rank, state_rank], moment_opts.clone());
+        let mut m1_bhr = Tensor::zeros([batch, nheads, state_rank], moment_opts);
 
         for n in 0..nchunks {
             let start = n * chunk_len;
@@ -379,9 +380,10 @@ impl Mamba3 {
         let (x_gamma_bShp, x_beta_bShp, da_bSh, b_bSmhr, b_prev_bSmhr) = if pad == 0 {
             (x_gamma_bshp, x_beta_bshp, da_bsh, b_rot_bsmhr, b_prev_bsmhr)
         } else {
-            let pad_bShp = Tensor::zeros([batch, pad, nheads, per_head_dim], &device);
-            let pad_bSh = Tensor::zeros([batch, pad, nheads], &device);
-            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], &device);
+            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(self.xhat_bnlMhp.dtype());
+            let pad_bShp = Tensor::zeros([batch, pad, nheads, per_head_dim], pad_opts.clone());
+            let pad_bSh = Tensor::zeros([batch, pad, nheads], pad_opts.clone());
+            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], pad_opts);
             (
                 Tensor::cat(vec![x_gamma_bshp, pad_bShp.clone()], 1),
                 Tensor::cat(vec![x_beta_bshp, pad_bShp], 1),

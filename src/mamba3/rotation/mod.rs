@@ -120,8 +120,10 @@ impl RotationState {
         nheads: usize,
         num_rope_angles: usize,
         device: &Device,
+        dtype: burn::tensor::DType,
     ) -> Self {
-        RotationState::Angle(Tensor::zeros([batch, nheads, num_rope_angles], device))
+        let opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
+        RotationState::Angle(Tensor::zeros([batch, nheads, num_rope_angles], opts))
     }
 
     /// Identity-initialised quaternion accumulator `[batch, nheads, blocks, 4]`
@@ -131,9 +133,11 @@ impl RotationState {
         nheads: usize,
         blocks: usize,
         device: &Device,
+        dtype: burn::tensor::DType,
     ) -> Self {
-        let w = Tensor::ones([batch, nheads, blocks, 1], device);
-        let xyz = Tensor::zeros([batch, nheads, blocks, 3], device);
+        let opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
+        let w = Tensor::ones([batch, nheads, blocks, 1], opts.clone());
+        let xyz = Tensor::zeros([batch, nheads, blocks, 3], opts);
         RotationState::Quaternion(Tensor::cat(vec![w, xyz], 3))
     }
 

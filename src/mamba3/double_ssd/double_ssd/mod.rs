@@ -74,15 +74,17 @@ impl Mamba3 {
 
         // ── Initialise cache if not provided ──────────────────────────────────
         let mut cache = cache.unwrap_or_else(|| {
-            let ssm_bhpr = Tensor::zeros([batch, nheads, per_head_dim, state_rank], &device);
-            let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], &device);
-            let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], &device);
+            let dtype = input_bsm.dtype();
+            let opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
+            let ssm_bhpr = Tensor::zeros([batch, nheads, per_head_dim, state_rank], opts.clone());
+            let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], opts.clone());
+            let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], opts.clone());
             let rotation = match self.rotation {
                 RotationKind::Quaternion4D => {
-                    RotationState::identity_quaternion(batch, nheads, self.num_quat_blocks, &device)
+                    RotationState::identity_quaternion(batch, nheads, self.num_quat_blocks, &device, dtype)
                 }
                 RotationKind::Complex2D => {
-                    RotationState::zeros_angle(batch, nheads, num_rope_angles, &device)
+                    RotationState::zeros_angle(batch, nheads, num_rope_angles, &device, dtype)
                 }
             };
             Mamba3DoubleSsdCache {
@@ -259,9 +261,10 @@ impl Mamba3 {
         let (x_gamma_bShp, x_beta_bShp, da_bSh, b_bSmhr, b_prev_bSmhr, c_bSmhr) = if pad == 0 {
             (x_gamma_bshp, x_beta_bshp, da_bsh, b_bsmhr, b_prev_bsmhr, c_bsmhr)
         } else {
-            let pad_bShp = Tensor::zeros([batch, pad, nheads, per_head_dim], &device);
-            let pad_bSh = Tensor::zeros([batch, pad, nheads], &device);
-            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], &device);
+            let pad_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype());
+            let pad_bShp = Tensor::zeros([batch, pad, nheads, per_head_dim], pad_opts.clone());
+            let pad_bSh = Tensor::zeros([batch, pad, nheads], pad_opts.clone());
+            let pad_bSmhr = Tensor::zeros([batch, pad, mimo_rank, nheads, state_rank], pad_opts);
             (
                 Tensor::cat(vec![x_gamma_bshp, pad_bShp.clone()], 1),
                 Tensor::cat(vec![x_beta_bshp, pad_bShp], 1),
@@ -305,7 +308,8 @@ impl Mamba3 {
             da_bnlh,
             b_bnlmhr: b_prev_bnlmhr,
             c_bnlmhr,
-            initial_state_bhpr: Tensor::zeros([batch, nheads, per_head_dim, state_rank], &device),
+            initial_state_bhpr: Tensor::zeros([batch, nheads, per_head_dim, state_rank],
+                burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(input_bsm.dtype())),
             init_state_hpr: None,
         };
         let (y_beta_bnlmhp, final_state_beta_bhpr) = input_beta.run(ssd_path);
@@ -659,18 +663,21 @@ mod step {
             let ssm_shape = [batch, nheads, per_head_dim, state_rank];
 
             let mut cache = cache.unwrap_or_else(|| {
-                let ssm_bhpr = Tensor::zeros(ssm_shape, device);
-                let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], device);
-                let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], device);
+                let dtype = input_bd.dtype();
+                let step_opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
+                let ssm_bhpr = Tensor::zeros(ssm_shape, step_opts.clone());
+                let k_state_bmhr = Tensor::zeros([batch, mimo_rank, nheads, state_rank], step_opts.clone());
+                let v_state_bhp = Tensor::zeros([batch, nheads, per_head_dim], step_opts.clone());
                 let rotation = match self.rotation {
                     RotationKind::Quaternion4D => RotationState::identity_quaternion(
                         batch,
                         nheads,
                         self.num_quat_blocks,
                         device,
+                        dtype,
                     ),
                     RotationKind::Complex2D => {
-                        RotationState::zeros_angle(batch, nheads, num_rope_angles, device)
+                        RotationState::zeros_angle(batch, nheads, num_rope_angles, device, dtype)
                     }
                 };
                 Mamba3DoubleSsdCache {

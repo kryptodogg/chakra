@@ -58,9 +58,9 @@ impl Mamba3SingleSsdCachesConfig {
     }
 
     /// Allocate all cache tensors (zero-initialised) on `device`.
-    pub fn init(&self, device: &Device) -> Mamba3SingleSsdCaches {
+    pub fn init(&self, device: &Device, dtype: burn::tensor::DType) -> Mamba3SingleSsdCaches {
         let caches = (0..self.n_real_caches)
-            .map(|_| self.cache.clone().init(device))
+            .map(|_| self.cache.clone().init(device, dtype))
             .collect();
         Mamba3SingleSsdCaches { caches }
     }
@@ -171,25 +171,27 @@ impl Mamba3SingleSsdCacheConfig {
     }
 
     /// Allocate zero/identity-initialised cache tensors on `device`.
-    pub fn init(&self, device: &Device) -> Mamba3SingleSsdCache {
+    pub fn init(&self, device: &Device, dtype: burn::tensor::DType) -> Mamba3SingleSsdCache {
+        let opts = burn::tensor::TensorCreationOptions::new(device.clone()).with_dtype(dtype);
         let ssm_bhpr = Tensor::zeros(
             [self.batch, self.nheads, self.per_head_dim, self.state_rank],
-            device,
+            opts.clone(),
         );
         let k_state_bmhr = Tensor::zeros(
             [self.batch, self.mimo_rank, self.nheads, self.state_rank],
-            device,
+            opts.clone(),
         );
-        let v_state_bhp = Tensor::zeros([self.batch, self.nheads, self.per_head_dim], device);
+        let v_state_bhp = Tensor::zeros([self.batch, self.nheads, self.per_head_dim], opts.clone());
         let rotation = match self.rotation {
             RotationKind::Quaternion4D => RotationState::identity_quaternion(
                 self.batch,
                 self.nheads,
                 self.num_quat_blocks,
                 device,
+                dtype,
             ),
             RotationKind::Complex2D => {
-                RotationState::zeros_angle(self.batch, self.nheads, self.num_rope_angles, device)
+                RotationState::zeros_angle(self.batch, self.nheads, self.num_rope_angles, device, dtype)
             }
         };
         Mamba3SingleSsdCache {

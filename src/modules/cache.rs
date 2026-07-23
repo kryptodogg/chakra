@@ -152,6 +152,7 @@ mod impl_mamba3 {
         n_virtual: usize,
         device: &Device,
     ) -> Mamba3SingleSsdCaches {
+        let dtype = mamba_block.in_proj.weight.dtype();
         Mamba3SingleSsdCachesConfig::new(
             n_virtual,
             Mamba3SingleSsdCacheConfig {
@@ -165,7 +166,7 @@ mod impl_mamba3 {
                 num_quat_blocks: mamba_block.num_quat_blocks,
             },
         )
-        .init(device)
+        .init(device, dtype)
     }
 
     impl CacheStack for Mamba3Caches {
